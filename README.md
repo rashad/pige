@@ -182,7 +182,7 @@ The UI is available in **English** (default for new installs) and **French**. Yo
 ## Develop
 
 ```bash
-npm test            # vitest, 96 tests
+npm test            # vitest, 130 tests
 npm run verify      # check + typecheck + test + build (full CI gate)
 npm run reload      # rebuild and re-link after local changes
 npm run typecheck   # tsc --noEmit
