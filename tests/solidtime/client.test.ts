@@ -196,3 +196,121 @@ describe("transport writes (regression guard)", () => {
     expect(calls).toBe(2);
   });
 });
+
+describe("OrgClient writes", () => {
+  it("startEntry POSTs with required fields and parses response", async () => {
+    let captured: { method?: string; body?: unknown } = {};
+    stubFetch((url, init) => {
+      expect(url).toBe(`${BASE}/v1/organizations/${ORG}/time-entries`);
+      captured = { method: init?.method, body: JSON.parse(init?.body as string) };
+      return new Response(
+        JSON.stringify({
+          data: {
+            id: "te-1",
+            start: "2026-05-17T10:00:00Z",
+            end: null,
+            duration: 0,
+            project_id: "proj-1",
+            description: "",
+            billable: true,
+          },
+        }),
+        { status: 201 },
+      );
+    });
+    const c = createOrgClient({ baseUrl: BASE, token: "tok", organizationId: ORG });
+    const e = await c.startEntry({
+      memberId: "mem-1",
+      projectId: "proj-1",
+      startIso: "2026-05-17T10:00:00Z",
+    });
+    expect(captured.method).toBe("POST");
+    expect(captured.body).toEqual({
+      member_id: "mem-1",
+      project_id: "proj-1",
+      start: "2026-05-17T10:00:00Z",
+      billable: true,
+      description: "",
+    });
+    expect(e.id).toBe("te-1");
+    expect(e.projectId).toBe("proj-1");
+    expect(e.end).toBeNull();
+  });
+
+  it("startEntry does not retry on 5xx", async () => {
+    let calls = 0;
+    stubFetch(() => {
+      calls++;
+      return new Response("", { status: 503 });
+    });
+    const c = createOrgClient({ baseUrl: BASE, token: "tok", organizationId: ORG, retryDelayMs: 0 });
+    await expect(
+      c.startEntry({ memberId: "m", projectId: "p", startIso: "2026-05-17T10:00:00Z" }),
+    ).rejects.toBeInstanceOf(SolidtimeHttpError);
+    expect(calls).toBe(1);
+  });
+
+  it("stopEntry PUTs with end-only body", async () => {
+    let captured: { method?: string; body?: unknown; url?: string } = {};
+    stubFetch((url, init) => {
+      captured = { method: init?.method, body: JSON.parse(init?.body as string), url };
+      return new Response(
+        JSON.stringify({
+          data: {
+            id: "te-1",
+            start: "2026-05-17T10:00:00Z",
+            end: "2026-05-17T11:00:00Z",
+            duration: 3600,
+            project_id: "proj-1",
+            description: "",
+            billable: true,
+          },
+        }),
+        { status: 200 },
+      );
+    });
+    const c = createOrgClient({ baseUrl: BASE, token: "tok", organizationId: ORG });
+    const e = await c.stopEntry({ id: "te-1", endIso: "2026-05-17T11:00:00Z" });
+    expect(captured.url).toBe(`${BASE}/v1/organizations/${ORG}/time-entries/te-1`);
+    expect(captured.method).toBe("PUT");
+    expect(captured.body).toEqual({ end: "2026-05-17T11:00:00Z" });
+    expect(e.end).toBe("2026-05-17T11:00:00Z");
+  });
+
+  it("getRunningEntry returns the active entry", async () => {
+    stubFetch((url) => {
+      expect(url).toContain("/users/me/time-entries/active");
+      return new Response(
+        JSON.stringify({
+          data: {
+            id: "te-active",
+            start: "2026-05-17T10:00:00Z",
+            end: null,
+            duration: 0,
+            project_id: "proj-1",
+            description: "",
+            billable: true,
+          },
+        }),
+        { status: 200 },
+      );
+    });
+    const c = createAuthClient({ baseUrl: BASE, token: "tok" });
+    const e = await c.getRunningEntry();
+    expect(e?.id).toBe("te-active");
+    expect(e?.end).toBeNull();
+  });
+
+  it("getRunningEntry returns null on 404 (no active entry)", async () => {
+    stubFetch(() => new Response("no active entry", { status: 404 }));
+    const c = createAuthClient({ baseUrl: BASE, token: "tok" });
+    const e = await c.getRunningEntry();
+    expect(e).toBeNull();
+  });
+
+  it("getRunningEntry rethrows non-404 errors", async () => {
+    stubFetch(() => new Response("boom", { status: 500 }));
+    const c = createAuthClient({ baseUrl: BASE, token: "tok", retryDelayMs: 0 });
+    await expect(c.getRunningEntry()).rejects.toBeInstanceOf(SolidtimeHttpError);
+  });
+});

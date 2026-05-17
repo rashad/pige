@@ -17,14 +17,39 @@ export function isHttpError(e: unknown, status: number): e is SolidtimeHttpError
   return e instanceof SolidtimeHttpError && e.status === status;
 }
 
+type RawTimeEntry = {
+  id: string;
+  start: string;
+  end: string | null;
+  duration: number | null;
+  project_id: string | null;
+  description: string | null;
+  billable: boolean;
+};
+
+function mapEntry(raw: RawTimeEntry): TimeEntry {
+  return {
+    id: raw.id,
+    start: raw.start,
+    end: raw.end,
+    duration: raw.duration,
+    projectId: raw.project_id ?? "",
+    description: raw.description ?? "",
+    billable: raw.billable,
+  };
+}
+
 export type AuthClient = {
   getMe(): Promise<SolidtimeMe>;
   listMemberships(): Promise<Array<{ id: string; organization: { id: string; name: string } }>>;
+  getRunningEntry(): Promise<TimeEntry | null>;
 };
 
 export type OrgClient = {
   listProjects(): Promise<SolidtimeProject[]>;
   fetchTimeEntries(fromYmd: string, toYmd: string): Promise<TimeEntry[]>;
+  startEntry(input: { memberId: string; projectId: string; startIso: string }): Promise<TimeEntry>;
+  stopEntry(input: { id: string; endIso: string }): Promise<TimeEntry>;
 };
 
 type TransportOptions = {
@@ -89,6 +114,15 @@ export function createAuthClient(opts: TransportOptions): AuthClient {
         organization: { id: m.organization.id, name: m.organization.name },
       }));
     },
+    async getRunningEntry() {
+      try {
+        const raw = await req<RawTimeEntry>(`/v1/users/me/time-entries/active`);
+        return mapEntry(raw);
+      } catch (e) {
+        if (isHttpError(e, 404)) return null;
+        throw e;
+      }
+    },
   };
 }
 
@@ -104,26 +138,28 @@ export function createOrgClient(opts: TransportOptions & { organizationId: strin
       const startIso = `${fromYmd}T00:00:00Z`;
       const endIso = `${toYmd}T23:59:59Z`;
       const qs = new URLSearchParams({ start: startIso, end: endIso, per_page: "1000" }).toString();
-      const raw = await req<
-        Array<{
-          id: string;
-          start: string;
-          end: string | null;
-          duration: number | null;
-          project_id: string;
-          description?: string;
-          billable?: boolean;
-        }>
-      >(`/v1/organizations/${orgId}/time-entries?${qs}`);
-      return raw.map((e) => ({
-        id: e.id,
-        start: e.start,
-        end: e.end,
-        duration: e.duration,
-        projectId: e.project_id,
-        description: e.description ?? "",
-        billable: e.billable ?? true,
-      }));
+      const raw = await req<RawTimeEntry[]>(`/v1/organizations/${orgId}/time-entries?${qs}`);
+      return raw.map(mapEntry);
+    },
+    async startEntry(input) {
+      const raw = await req<RawTimeEntry>(`/v1/organizations/${orgId}/time-entries`, {
+        method: "POST",
+        body: {
+          member_id: input.memberId,
+          project_id: input.projectId,
+          start: input.startIso,
+          billable: true,
+          description: "",
+        },
+      });
+      return mapEntry(raw);
+    },
+    async stopEntry(input) {
+      const raw = await req<RawTimeEntry>(`/v1/organizations/${orgId}/time-entries/${input.id}`, {
+        method: "PUT",
+        body: { end: input.endIso },
+      });
+      return mapEntry(raw);
     },
   };
 }
