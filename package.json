@@ -30,6 +30,9 @@
     "LICENSE",
     "README.md"
   ],
+  "workspaces": [
+    "packages/*"
+  ],
   "scripts": {
     "dev": "tsx src/cli.ts",
     "build": "tsup src/cli.ts --format esm --target node20 --clean --shims",
@@ -44,7 +47,9 @@
     "reload": "npm run build && npm link",
     "verify": "npm run check && npm run typecheck && npm test && npm run build",
     "prepare": "npm run build",
-    "link:local": "npm run build && npm link"
+    "link:local": "npm run build && npm link",
+    "raycast:dev": "npm run dev --workspace packages/raycast",
+    "raycast:build": "npm run build --workspace packages/raycast"
   },
   "engines": {
     "node": ">=20"
