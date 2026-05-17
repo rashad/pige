@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Raycast extension** (`packages/raycast/`): start, stop, and switch Solidtime timers by pige client without leaving the keyboard. Two commands: `Pige` (list view) and `Stop Timer` (no-view, hotkey-friendly). Requires Raycast (macOS only).
+- **Solidtime write API**: pige's client now supports `getRunningEntry`, `startEntry`, and `stopEntry`. Reads still retry once on 5xx; writes never retry (avoid duplicate entries).
+
+### Changed
+
+- Pige is now an npm workspaces monorepo (root + `packages/raycast/`). Existing CLI usage and install flow are unchanged; `npm install` continues to install everything.
+- `AuthClient.listOrganizations` renamed to `listMemberships` and now returns the membership id alongside the org. Internal refactor; no user-visible change.
+- Solidtime transport now throws `SolidtimeHttpError { status, body, path }` instead of a plain `Error`. Existing callers that just rethrow are unaffected.
+
 ## [0.4.1] — 2026-05-17
 
 ### Added

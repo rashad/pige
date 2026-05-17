@@ -130,6 +130,22 @@ pige completion zsh | sudo tee /usr/local/share/zsh/site-functions/_pige > /dev/
 
 Re-run `pige completion install` (or regenerate `_pige` manually) after upgrading `pige`.
 
+## Raycast extension (macOS)
+
+A bundled Raycast extension lets you view the current timer, start/stop, and switch projects (by pige client) from anywhere. Requires [Raycast](https://raycast.com) installed.
+
+```bash
+npm run raycast:dev          # runs `ray develop`; imports the extension into Raycast
+```
+
+For a permanent install: in Raycast, open Extensions → "Import Extension" → pick the `packages/raycast/` directory. Bind a hotkey to `Stop Timer` for one-key timer stop.
+
+Two commands ship:
+- **Pige** — list view: shows the running timer and lets you start or switch by client.
+- **Stop Timer** — no-UI command, designed for a global hotkey.
+
+The extension reads pige's existing config (`~/.config/pige/config.json`) and Solidtime token (macOS Keychain via the `security` CLI). Run `pige config` first if you haven't already.
+
 ## Where data lives
 
 | What | Where |
