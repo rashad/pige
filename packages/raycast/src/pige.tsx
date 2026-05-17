@@ -1,5 +1,5 @@
 import { Action, ActionPanel, Color, Icon, List, showToast, Toast } from "@raycast/api";
-import { useEffect, useState } from "react";
+import { type JSX, useEffect, useState } from "react";
 import type { Client } from "../../../src/config/schema.js";
 import type { TimeEntry } from "../../../src/solidtime/types.js";
 import { displayClients, findClientByProjectId } from "./lib/clients.js";
