@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createAuthClient, createOrgClient } from "../../src/solidtime/client.js";
+import {
+  createAuthClient,
+  createOrgClient,
+  isHttpError,
+  SolidtimeHttpError,
+} from "../../src/solidtime/client.js";
 
 const ORG = "org-uuid";
 const BASE = "https://app.solidtime.io/api";
@@ -109,6 +114,34 @@ describe("OrgClient", () => {
     const entries = await c.fetchTimeEntries("2026-05-01", "2026-05-31");
     expect(entries[0]!.projectId).toBe("p1");
     expect(entries[0]!.duration).toBe(25200);
+  });
+});
+
+describe("SolidtimeHttpError", () => {
+  it("throws SolidtimeHttpError with status, body, and path on 4xx", async () => {
+    stubFetch(() => new Response("validation failed", { status: 422 }));
+    const c = createAuthClient({ baseUrl: BASE, token: "tok" });
+    try {
+      await c.getMe();
+      throw new Error("expected throw");
+    } catch (e) {
+      expect(e).toBeInstanceOf(SolidtimeHttpError);
+      const err = e as SolidtimeHttpError;
+      expect(err.status).toBe(422);
+      expect(err.body).toBe("validation failed");
+      expect(err.path).toBe("/v1/users/me");
+      expect(err.message).toContain("422");
+      // Token must never appear in error fields
+      expect(err.message).not.toContain("tok");
+      expect(err.body).not.toContain("tok");
+    }
+  });
+
+  it("isHttpError narrows by status", () => {
+    const e = new SolidtimeHttpError({ status: 404, body: "", path: "/x" });
+    expect(isHttpError(e, 404)).toBe(true);
+    expect(isHttpError(e, 500)).toBe(false);
+    expect(isHttpError(new Error("plain"), 404)).toBe(false);
   });
 });
 

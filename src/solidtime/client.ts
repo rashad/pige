@@ -1,5 +1,22 @@
 import type { SolidtimeMe, SolidtimeProject, TimeEntry } from "./types.js";
 
+export class SolidtimeHttpError extends Error {
+  readonly status: number;
+  readonly body: string;
+  readonly path: string;
+  constructor(opts: { status: number; body: string; path: string }) {
+    super(`Solidtime ${opts.status} on ${opts.path}: ${opts.body.slice(0, 200)}`);
+    this.name = "SolidtimeHttpError";
+    this.status = opts.status;
+    this.body = opts.body;
+    this.path = opts.path;
+  }
+}
+
+export function isHttpError(e: unknown, status: number): e is SolidtimeHttpError {
+  return e instanceof SolidtimeHttpError && e.status === status;
+}
+
 export type AuthClient = {
   getMe(): Promise<SolidtimeMe>;
   listOrganizations(): Promise<{ id: string; name: string }[]>;
@@ -41,7 +58,7 @@ function createTransport(opts: TransportOptions) {
         continue;
       }
       const body = await res.text().catch(() => "");
-      throw new Error(`Solidtime ${res.status} on ${path}: ${body.slice(0, 200)}`);
+      throw new SolidtimeHttpError({ status: res.status, body, path });
     }
   }
 
