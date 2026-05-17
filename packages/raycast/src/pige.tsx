@@ -13,6 +13,7 @@ import {
 import { type JSX, useEffect, useState } from "react";
 import type { Client } from "../../../src/config/schema.js";
 import type { TimeEntry } from "../../../src/solidtime/types.js";
+import { weekHoursPerClient, weekRangeFor } from "./lib/aggregate.js";
 import { displayClients, findClientByProjectId } from "./lib/clients.js";
 import { paletteToRaycast } from "./lib/colors.js";
 import { loadPigeContext, type PigeContext } from "./lib/config.js";
@@ -24,6 +25,7 @@ type LoadedState = {
   ctx: PigeContext;
   clients: PigeClients;
   running: TimeEntry | null;
+  weekHours: Map<string, number>;
 };
 
 async function refreshSubtitle(): Promise<void> {
@@ -33,15 +35,13 @@ async function refreshSubtitle(): Promise<void> {
     const running = await clients.auth.getRunningEntry();
     await updateCommandMetadata({ subtitle: buildSubtitle(running, ctx.config.clients, Date.now()) });
   } catch {
-    // Background runs must not throw — silently fall through (subtitle keeps its last value).
+    // Background runs must not throw.
   }
 }
 
 function PigeCommandInner(): JSX.Element {
   const [loading, setLoading] = useState(true);
   const [state, setState] = useState<LoadedState | null>(null);
-  // Re-render every minute so the elapsed-time string ticks visually
-  // without re-fetching from the API.
   const [, setTick] = useState(0);
 
   useEffect(() => {
@@ -54,9 +54,13 @@ function PigeCommandInner(): JSX.Element {
     try {
       const ctx = await loadPigeContext();
       const clients = await getPigeClients(ctx);
-      const running = await clients.auth.getRunningEntry();
-      setState({ ctx, clients, running });
-      // Also update the launcher subtitle whenever the user opens the view.
+      const week = weekRangeFor(new Date());
+      const [running, entries] = await Promise.all([
+        clients.auth.getRunningEntry(),
+        clients.org.fetchTimeEntries(week.fromYmd, week.toYmd),
+      ]);
+      const weekHours = weekHoursPerClient(entries, ctx.config.clients, Date.now());
+      setState({ ctx, clients, running, weekHours });
       await updateCommandMetadata({ subtitle: buildSubtitle(running, ctx.config.clients, Date.now()) });
     } catch (e) {
       await showToast({ style: Toast.Style.Failure, title: "Pige", message: errorToToastMessage(e) });
@@ -110,6 +114,7 @@ function PigeCommandInner(): JSX.Element {
   const runningTitle = state?.running
     ? `${runningClient?.label ?? "(unmapped project)"} · ${formatElapsed(state.running.start, Date.now())}`
     : "No timer running";
+  const hoursPerDay = state?.ctx.config.conversion.hoursPerDay ?? 7;
 
   return (
     <List isLoading={loading} searchBarPlaceholder="Search clients…">
@@ -131,7 +136,7 @@ function PigeCommandInner(): JSX.Element {
           }
         />
       </List.Section>
-      <List.Section title="Clients">
+      <List.Section title="This week">
         {visibleClients.map((c) => {
           const isCurrent = runningClient?.id === c.id;
           const actionTitle = state?.running
@@ -139,12 +144,14 @@ function PigeCommandInner(): JSX.Element {
               ? "Already running"
               : `Switch to ${c.label}`
             : `Start ${c.label}`;
+          const days = (state?.weekHours.get(c.id) ?? 0) / hoursPerDay;
+          const progress = `${days.toFixed(1)} / ${c.targetDaysPerWeek} d`;
           return (
             <List.Item
               key={c.id}
               icon={{ source: Icon.Circle, tintColor: paletteToRaycast(c.color) }}
               title={c.label}
-              accessories={[{ text: `${c.targetDaysPerWeek} d/week` }]}
+              accessories={[{ text: progress }]}
               actions={
                 <ActionPanel>
                   <Action
@@ -168,11 +175,9 @@ function PigeCommandInner(): JSX.Element {
 }
 
 export default function PigeCommand(): JSX.Element | null {
-  // Background launch: refresh subtitle and exit without rendering UI.
   if (environment.launchType === LaunchType.Background) {
     void refreshSubtitle();
     return null;
   }
-
   return <PigeCommandInner />;
 }
