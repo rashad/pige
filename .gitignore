@@ -4,3 +4,7 @@ dist/
 .DS_Store
 coverage/
 .vitest-cache/
+
+# Raycast build output
+packages/*/.raycast/
+packages/*/raycast-env.d.ts

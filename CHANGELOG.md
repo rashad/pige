@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Raycast extension** (`packages/raycast/`): start, stop, and switch Solidtime timers by pige client without leaving the keyboard. Requires Raycast (macOS only).
+- **Solidtime write API**: pige's client now supports `getRunningEntry`, `startEntry`, and `stopEntry`. Reads still retry once on 5xx; writes never retry (avoid duplicate entries).
+- **Live timer subtitle**: the `Pige` command's subtitle in Raycast's launcher reflects the current state (`Running: [Client] · Nh Nm` or `Idle`), refreshed in the background every minute.
+- **Weekly progress per client**: each client row in the Raycast extension now shows current-week days vs. target (`X.X / Y.Y d`).
+
+### Changed
+
+- Pige is now an npm workspaces monorepo (root + `packages/raycast/`). Existing CLI usage and install flow are unchanged; `npm install` continues to install everything.
+- `AuthClient.listOrganizations` renamed to `listMemberships` and now returns the membership id alongside the org. Internal refactor; no user-visible change.
+- Solidtime transport now throws `SolidtimeHttpError { status, body, path }` instead of a plain `Error`. Existing callers that just rethrow are unaffected.
+- **Consolidated to one Raycast command**: the standalone `Toggle Timer` command was removed; stop/start/switch actions live inside the single `Pige` list view alongside weekly progress.
+
 ## [0.4.1] — 2026-05-17
 
 ### Added

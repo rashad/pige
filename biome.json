@@ -6,7 +6,15 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!**/dist", "!**/node_modules", "!**/coverage", "!**/.vitest-cache", "!**/.claude"]
+    "includes": [
+      "**",
+      "!**/dist",
+      "!**/node_modules",
+      "!**/coverage",
+      "!**/.vitest-cache",
+      "!**/.claude",
+      "!**/.raycast"
+    ]
   },
   "formatter": {
     "enabled": true,

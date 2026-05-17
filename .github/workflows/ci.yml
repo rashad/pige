@@ -19,3 +19,5 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - run: mkdir -p packages/raycast/node_modules/.bin && ln -sf "$(pwd)/node_modules/.bin/tsc" packages/raycast/node_modules/.bin/tsc
+      - run: npm run raycast:build
