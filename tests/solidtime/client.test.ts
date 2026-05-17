@@ -181,3 +181,18 @@ describe("transport retry behaviour", () => {
     expect(calls).toBe(2);
   });
 });
+
+describe("transport writes (regression guard)", () => {
+  it("GETs still retry once on 5xx (existing behaviour preserved)", async () => {
+    let calls = 0;
+    stubFetch(() => {
+      calls++;
+      if (calls === 1) return new Response("", { status: 503 });
+      return new Response(JSON.stringify({ data: { id: "u1", name: "x", email: "y@z" } }), { status: 200 });
+    });
+    const c = createAuthClient({ baseUrl: BASE, token: "tok", retryDelayMs: 0 });
+    const me = await c.getMe();
+    expect(me.id).toBe("u1");
+    expect(calls).toBe(2);
+  });
+});

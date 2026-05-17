@@ -37,23 +37,31 @@ type TransportOptions = {
 function createTransport(opts: TransportOptions) {
   const retryDelayMs = opts.retryDelayMs ?? 500;
 
-  async function req<T>(path: string): Promise<T> {
+  async function req<T>(
+    path: string,
+    reqOpts?: { method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE"; body?: unknown },
+  ): Promise<T> {
+    const method = reqOpts?.method ?? "GET";
     const url = `${opts.baseUrl}${path}`;
     let attempt = 0;
     while (true) {
       attempt++;
-      const res = await fetch(url, {
+      const init: RequestInit = {
+        method,
         headers: {
           Authorization: `Bearer ${opts.token}`,
           Accept: "application/json",
+          ...(reqOpts?.body !== undefined ? { "Content-Type": "application/json" } : {}),
         },
-      });
+        ...(reqOpts?.body !== undefined ? { body: JSON.stringify(reqOpts.body) } : {}),
+      };
+      const res = await fetch(url, init);
       if (res.ok) {
         const json = (await res.json()) as { data: T };
         return json.data;
       }
-      // Retry once on 5xx; never retry 4xx (client error, won't change).
-      if (res.status >= 500 && attempt < 2) {
+      // Retry once on 5xx ONLY for GET — writes are non-idempotent.
+      if (method === "GET" && res.status >= 500 && attempt < 2) {
         if (retryDelayMs > 0) await new Promise((r) => setTimeout(r, retryDelayMs));
         continue;
       }
