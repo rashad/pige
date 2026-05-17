@@ -72,6 +72,18 @@ Open questions to settle:
 - Should a visual cue flag "includes an in-progress session" in the output (e.g. a trailing `…` on today's bar)?
 - Cache behaviour: an in-progress entry changes every minute, so the 5-minute TTL means the display can lag. Acceptable trade-off, or should `--fresh` be recommended in the docs for active sessions?
 
+## 9. Raycast extension (Solidtime write integration)
+
+A Raycast extension that surfaces timer state and lets the user start, stop, and switch projects without leaving the keyboard. The core work is the **Solidtime write API** — pige is currently read-only, so this is a new capability tier, not just a UI skin.
+
+Open questions to settle:
+- Artifact boundary: does this live in the pige repo (e.g. `packages/raycast/`) as a monorepo, or as a standalone Raycast extension repo? Raycast extensions have their own build toolchain (React + TypeScript via `@raycast/api`).
+- Write surface needed from Solidtime: `POST /time-entries` (start), `PATCH /time-entries/{id}` (stop/update), project listing for the picker. Confirm which endpoints the Solidtime API actually exposes and whether they're stable/public.
+- Token sharing: the extension needs the same Solidtime token pige already stores in the macOS Keychain. Does it read the keychain directly (same service name `pige`, account `solidtime-token`), or does it need its own credential store? Sharing the keychain entry is clean but couples the two tools.
+- State visibility: the "current timer" widget — does the extension poll Solidtime directly, or can it read pige's local cache? Polling is simpler; cache-reading avoids extra API calls but requires defining a stable cache contract.
+- Project switching: user picks a project from a list, and the extension starts a new entry (stopping the previous one if running). Does it also need task-level granularity, or project-only?
+- Scope question: does "start a timer" need to create an entry in the right workspace/org, or is a single org assumed (matching pige's current single-org model)?
+
 ## 6. Billable time
 
 Solidtime entries already carry a `billable` boolean. We currently aggregate everything regardless. For users who flag billable vs internal time, surfacing this distinction in the terminal would be valuable.
