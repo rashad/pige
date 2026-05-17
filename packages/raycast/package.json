@@ -12,12 +12,13 @@
       "name": "pige",
       "title": "Pige",
       "description": "List clients and the current running timer.",
-      "mode": "view"
+      "mode": "view",
+      "interval": "1m"
     },
     {
-      "name": "stop-timer",
-      "title": "Stop Timer",
-      "description": "Stop the currently running Solidtime timer.",
+      "name": "toggle-timer",
+      "title": "Toggle Timer",
+      "description": "Stop the running timer; no-op if none running.",
       "mode": "no-view"
     }
   ],

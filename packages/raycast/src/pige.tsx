@@ -1,4 +1,15 @@
-import { Action, ActionPanel, Color, Icon, List, showToast, Toast } from "@raycast/api";
+import {
+  Action,
+  ActionPanel,
+  Color,
+  environment,
+  Icon,
+  LaunchType,
+  List,
+  showToast,
+  Toast,
+  updateCommandMetadata,
+} from "@raycast/api";
 import { type JSX, useEffect, useState } from "react";
 import type { Client } from "../../../src/config/schema.js";
 import type { TimeEntry } from "../../../src/solidtime/types.js";
@@ -6,6 +17,7 @@ import { displayClients, findClientByProjectId } from "./lib/clients.js";
 import { paletteToRaycast } from "./lib/colors.js";
 import { loadPigeContext, type PigeContext } from "./lib/config.js";
 import { errorToToastMessage } from "./lib/errors.js";
+import { buildSubtitle, formatElapsed, nowIso } from "./lib/format.js";
 import { getPigeClients, type PigeClients } from "./lib/solidtime.js";
 
 type LoadedState = {
@@ -14,19 +26,18 @@ type LoadedState = {
   running: TimeEntry | null;
 };
 
-function formatElapsed(startIso: string, nowMs: number): string {
-  const ms = Math.max(0, nowMs - new Date(startIso).getTime());
-  const totalMin = Math.floor(ms / 60_000);
-  const h = Math.floor(totalMin / 60);
-  const m = totalMin % 60;
-  return h > 0 ? `${h}h ${m}m` : `${m}m`;
+async function refreshSubtitle(): Promise<void> {
+  try {
+    const ctx = await loadPigeContext();
+    const clients = await getPigeClients(ctx);
+    const running = await clients.auth.getRunningEntry();
+    await updateCommandMetadata({ subtitle: buildSubtitle(running, ctx.config.clients, Date.now()) });
+  } catch {
+    // Background runs must not throw — silently fall through (subtitle keeps its last value).
+  }
 }
 
-function nowIso(): string {
-  return new Date().toISOString().replace(/\.\d+Z$/, "Z");
-}
-
-export default function PigeCommand(): JSX.Element {
+function PigeCommandInner(): JSX.Element {
   const [loading, setLoading] = useState(true);
   const [state, setState] = useState<LoadedState | null>(null);
   // Re-render every minute so the elapsed-time string ticks visually
@@ -45,6 +56,8 @@ export default function PigeCommand(): JSX.Element {
       const clients = await getPigeClients(ctx);
       const running = await clients.auth.getRunningEntry();
       setState({ ctx, clients, running });
+      // Also update the launcher subtitle whenever the user opens the view.
+      await updateCommandMetadata({ subtitle: buildSubtitle(running, ctx.config.clients, Date.now()) });
     } catch (e) {
       await showToast({ style: Toast.Style.Failure, title: "Pige", message: errorToToastMessage(e) });
     } finally {
@@ -152,4 +165,14 @@ export default function PigeCommand(): JSX.Element {
       </List.Section>
     </List>
   );
+}
+
+export default function PigeCommand(): JSX.Element | null {
+  // Background launch: refresh subtitle and exit without rendering UI.
+  if (environment.launchType === LaunchType.Background) {
+    void refreshSubtitle();
+    return null;
+  }
+
+  return <PigeCommandInner />;
 }
