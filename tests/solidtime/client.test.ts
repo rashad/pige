@@ -35,24 +35,24 @@ describe("AuthClient", () => {
     expect(me.id).toBe("u1");
   });
 
-  it("listOrganizations flattens memberships", async () => {
-    stubFetch(
-      () =>
-        new Response(
-          JSON.stringify({
-            data: [
-              { organization: { id: "o1", name: "Acme Inc" } },
-              { organization: { id: "o2", name: "Globex" } },
-            ],
-          }),
-          { status: 200 },
-        ),
-    );
+  it("listMemberships returns membership id + nested organization", async () => {
+    stubFetch((url) => {
+      expect(url).toContain("/users/me/memberships");
+      return new Response(
+        JSON.stringify({
+          data: [
+            { id: "mem-1", organization: { id: "org-A", name: "RK" }, role: "owner" },
+            { id: "mem-2", organization: { id: "org-B", name: "Other" }, role: "member" },
+          ],
+        }),
+        { status: 200 },
+      );
+    });
     const c = createAuthClient({ baseUrl: BASE, token: "tok" });
-    const orgs = await c.listOrganizations();
-    expect(orgs).toEqual([
-      { id: "o1", name: "Acme Inc" },
-      { id: "o2", name: "Globex" },
+    const m = await c.listMemberships();
+    expect(m).toEqual([
+      { id: "mem-1", organization: { id: "org-A", name: "RK" } },
+      { id: "mem-2", organization: { id: "org-B", name: "Other" } },
     ]);
   });
 

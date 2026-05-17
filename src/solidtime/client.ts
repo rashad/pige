@@ -19,7 +19,7 @@ export function isHttpError(e: unknown, status: number): e is SolidtimeHttpError
 
 export type AuthClient = {
   getMe(): Promise<SolidtimeMe>;
-  listOrganizations(): Promise<{ id: string; name: string }[]>;
+  listMemberships(): Promise<Array<{ id: string; organization: { id: string; name: string } }>>;
 };
 
 export type OrgClient = {
@@ -79,10 +79,15 @@ export function createAuthClient(opts: TransportOptions): AuthClient {
     async getMe() {
       return req<SolidtimeMe>(`/v1/users/me`);
     },
-    async listOrganizations() {
-      const memberships =
-        await req<Array<{ organization: { id: string; name: string } }>>(`/v1/users/me/memberships`);
-      return memberships.map((m) => m.organization);
+    async listMemberships() {
+      const raw =
+        await req<Array<{ id: string; organization: { id: string; name: string } }>>(
+          `/v1/users/me/memberships`,
+        );
+      return raw.map((m) => ({
+        id: m.id,
+        organization: { id: m.organization.id, name: m.organization.name },
+      }));
     },
   };
 }

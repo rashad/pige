@@ -60,17 +60,17 @@ export async function runConfig(): Promise<void> {
   }
   console.log(dim(t("config.connected", { email: me.email })));
 
-  const orgs = await authClient.listOrganizations();
-  if (orgs.length === 0) {
+  const memberships = await authClient.listMemberships();
+  if (memberships.length === 0) {
     throw new Error(t("config.noOrgs"));
   }
   const orgId =
-    orgs.length === 1
-      ? orgs[0]!.id
+    memberships.length === 1
+      ? memberships[0]!.organization.id
       : await select({
           message: t("config.org"),
           default: existingCfgEarly?.solidtime.organizationId,
-          choices: orgs.map((o) => ({ name: o.name, value: o.id })),
+          choices: memberships.map((m) => ({ name: m.organization.name, value: m.organization.id })),
         });
 
   const orgClient = createOrgClient({
